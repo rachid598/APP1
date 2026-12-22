@@ -2,14 +2,17 @@
   "name": "Calcul Mental 6ème",
   "short_name": "Calcul 6e",
   "description": "Application d'entraînement au calcul mental pour les élèves de 6ème",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#667eea",
   "theme_color": "#667eea",
-  "orientation": "portrait",
-  "scope": "/",
+  "orientation": "any",
+  "scope": "./",
   "lang": "fr-FR",
-  "categories": ["education", "games"],
+  "categories": [
+    "education",
+    "games"
+  ],
   "icons": [
     {
       "src": "icon.svg",
@@ -21,13 +24,13 @@
       "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "screenshots": [],
@@ -36,13 +39,19 @@
       "name": "Addition",
       "short_name": "Addition",
       "description": "Entraînement aux additions",
-      "url": "/?op=addition"
+      "url": "./?op=addition"
     },
     {
       "name": "Multiplication",
       "short_name": "Multiplication",
       "description": "Entraînement aux multiplications",
-      "url": "/?op=multiplication"
+      "url": "./?op=multiplication"
+    },
+    {
+      "name": "Le nombre mystère",
+      "short_name": "Mystère",
+      "url": "./?op=mystery"
     }
-  ]
+  ],
+  "version": "1.1.0"
 }

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calcul Mental 6ème</title>
 
     <!-- PWA Meta Tags -->
@@ -20,10 +20,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
 
     <!-- Styles -->
-    <link rel="stylesheet" href="style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./style.css?v=1.1.0">
 </head>
 <body>
     <div class="container">
@@ -32,11 +29,11 @@
             <div class="logo">
                 <span class="logo-icon">🧮</span>
                 <h1>Calcul Mental</h1>
-                <p class="subtitle">Entraînement pour les 6ème</p>
+                <p class="subtitle">Entraînement de 6ᵉ</p>
             </div>
 
             <div class="menu-section">
-                <h2>Choisis ton opération</h2>
+                <h2>Choisis ton entraînement</h2>
                 <div class="operation-buttons">
                     <button class="btn btn-operation" data-operation="addition">
                         <span class="btn-icon">➕</span>
@@ -58,27 +55,26 @@
                         <span class="btn-icon">🎲</span>
                         <span>Mélange</span>
                     </button>
+                    <button class="btn btn-operation btn-mystery" data-operation="mystery">
+                        <span class="mystery-sample" aria-hidden="true">8 + <b>?</b> = 15</span>
+                        <span>Le nombre mystère<small>10 égalités · Sans chrono</small></span>
+                    </button>
                 </div>
             </div>
 
             <div class="stats-preview">
-                <div class="stat-item">
-                    <span class="stat-icon">🏆</span>
-                    <span class="stat-label">Meilleur score</span>
-                    <span id="best-score" class="stat-value">0</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-icon">🔥</span>
-                    <span class="stat-label">Meilleure série</span>
-                    <span id="current-streak" class="stat-value">0</span>
-                </div>
+                <div class="record-row"><strong>Mes records</strong><span>Score</span><span>Série</span></div>
+                <div class="record-row"><span>⏱️ Chrono</span><b id="best-score">0</b><b id="current-streak">0</b></div>
+                <div class="record-row"><span>🔎 Mystère</span><b id="mystery-score">0</b><b id="mystery-streak">0</b></div>
             </div>
+            <div class="home-bottom"><span>Calcul Mental · 1.1.0</span><button id="backup-btn">Mes sauvegardes</button></div>
+            <p id="offline-warning" role="status" hidden>Mode hors connexion indisponible. Rouvre le jeu en ligne pour réessayer.</p>
         </div>
 
         <!-- Écran de sélection de difficulté -->
         <div id="difficulty-screen" class="screen">
             <div class="difficulty-header">
-                <button id="back-to-home-btn" class="btn btn-icon-only">
+                <button id="back-to-home-btn" aria-label="Retour à l’accueil" class="btn btn-icon-only">
                     <span>←</span>
                 </button>
                 <div class="selected-operation">
@@ -90,6 +86,7 @@
 
             <div class="difficulty-content">
                 <h2>Choisis ton niveau</h2>
+                <p id="level-note"></p>
 
                 <div class="difficulty-cards">
                     <button class="difficulty-card easy" data-difficulty="easy">
@@ -174,7 +171,7 @@
         <!-- Écran de jeu -->
         <div id="game-screen" class="screen">
             <div class="game-header">
-                <button id="back-btn" class="btn btn-icon-only">
+                <button id="back-btn" aria-label="Quitter la série" class="btn btn-icon-only">
                     <span>←</span>
                 </button>
                 <div class="game-stats">
@@ -187,7 +184,8 @@
                         <span id="wrong-count">0</span>
                     </div>
                 </div>
-                <div class="timer">
+                <span id="untimed" hidden>Sans chrono</span>
+                <div class="timer" id="clock">
                     <span class="timer-icon">⏱️</span>
                     <span id="timer">60</span>s
                 </div>
@@ -199,22 +197,26 @@
 
             <div class="game-content">
                 <div class="question-card">
-                    <div class="question-number">Question <span id="question-num">1</span>/10</div>
-                    <div id="question" class="question">12 + 8 = ?</div>
+                    <div class="question-number"><span id="round-name">Question</span> <span id="question-num">1</span>/<span id="total">10</span></div>
+                    <div id="question" class="question" aria-live="polite">12 + 8 = ?</div>
                 </div>
 
-                <div id="feedback" class="feedback"></div>
+                <div id="feedback" class="feedback" role="status"></div>
+                <div id="explanation" hidden>
+                    <p id="method"></p>
+                    <button class="btn btn-submit" id="next-btn">Continuer</button>
+                </div>
 
-                <div class="answer-section">
-                    <input type="number" id="answer-input" class="answer-input" placeholder="Ta réponse" inputmode="numeric" autocomplete="off">
-                    <button id="submit-btn" class="btn btn-submit">
+                <form class="answer-section" id="answer-form" novalidate>
+                    <input type="text" id="answer-input" aria-label="Ta réponse" aria-describedby="feedback" enterkeyhint="done" spellcheck="false" class="answer-input" placeholder="Ta réponse" inputmode="numeric" autocomplete="off">
+                    <button type="submit" id="submit-btn" class="btn btn-submit">
                         Valider
                     </button>
-                </div>
+                </form>
 
                 <div class="streak-display">
                     <span id="streak-icon">🔥</span>
-                    <span>Série : </span>
+                    <span>Série · </span>
                     <span id="game-streak">0</span>
                 </div>
             </div>
@@ -227,32 +229,28 @@
                 <h2 id="result-title">Bravo !</h2>
                 <p id="result-message">Tu as terminé l'exercice !</p>
 
+                <div class="scoreline"><strong id="fraction-score"></strong><span id="final-percentage"></span></div>
                 <div class="result-stats">
                     <div class="result-stat">
                         <span class="result-stat-value" id="final-correct">0</span>
-                        <span class="result-stat-label">Bonnes réponses</span>
+                        <span class="result-stat-label">Justes</span>
                     </div>
                     <div class="result-stat">
                         <span class="result-stat-value" id="final-wrong">0</span>
                         <span class="result-stat-label">Erreurs</span>
                     </div>
                     <div class="result-stat">
-                        <span class="result-stat-value" id="final-percentage">0%</span>
-                        <span class="result-stat-label">Réussite</span>
+                        <span class="result-stat-value" id="final-missing">0</span>
+                        <span class="result-stat-label">Sans réponse</span>
                     </div>
                 </div>
-
                 <div class="result-details">
-                    <div class="detail-item">
-                        <span>⏱️ Temps utilisé</span>
-                        <span id="time-used">0s</span>
-                    </div>
-                    <div class="detail-item">
-                        <span>🔥 Meilleure série</span>
-                        <span id="best-streak">0</span>
-                    </div>
+                    <div class="detail-item"><span>Précision sur les réponses</span><span id="precision"></span></div>
+                    <div class="detail-item" id="duration"><span>Temps de calcul</span><span id="time-used"></span></div>
+                    <div class="detail-item"><span>Meilleure série</span><span id="best-streak"></span></div>
+                    <p id="skills" hidden></p>
                 </div>
-
+                <button class="btn" id="review-btn" hidden>Reprendre mes erreurs</button>
                 <div class="result-buttons">
                     <button id="retry-btn" class="btn btn-primary">
                         🔄 Rejouer
@@ -261,10 +259,25 @@
                         🏠 Accueil
                     </button>
                 </div>
+                <details id="corrections">
+                    <summary>Voir mes calculs</summary>
+                    <ol id="details-list"></ol>
+                </details>
             </div>
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <p id="storage-warning" role="status" hidden></p>
+    <dialog id="backup" aria-labelledby="backup-title">
+        <button id="close-backup" aria-label="Fermer">×</button>
+        <h2 id="backup-title">Mes sauvegardes</h2>
+        <p>Les records restent dans ce navigateur. Enregistre-les dans un fichier pour les retrouver sur un autre appareil ou à une autre adresse.</p>
+        <button id="export" class="btn btn-submit">Exporter mes records</button>
+        <button id="import" class="btn btn-secondary">Importer un fichier JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <p id="backup-status" role="status">L’import garde le meilleur résultat valide de chaque catégorie, y compris les anciens records.</p>
+    </dialog>
+    <script src="./rules.js?v=1.1.0"></script>
+    <script src="./app.js?v=1.1.0"></script>
 </body>
 </html>

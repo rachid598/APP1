@@ -1,474 +1,327 @@
-// État du jeu
-const gameState = {
-    operation: 'addition',
-    difficulty: 'easy',
-    questionNumber: 0,
-    totalQuestions: 10,
-    correctCount: 0,
-    wrongCount: 0,
-    streak: 0,
-    bestStreak: 0,
-    currentAnswer: null,
-    timeLeft: 120,
-    timerId: null,
-    startTime: null,
-    isGameActive: false
-};
+// Calcul Mental 6ᵉ · 1.1.0
+(() => {
+'use strict';
 
-// Configuration des difficultés par opération
-// Temps : Facile = 120s, Moyen = 90s, Difficile = 60s, Expert = 45s
-const difficultyConfig = {
-    addition: {
-        easy: { min1: 1, max1: 20, min2: 1, max2: 20, time: 120, description: "1 à 20" },
-        medium: { min1: 10, max1: 100, min2: 10, max2: 100, time: 90, description: "10 à 100" },
-        hard: { min1: 100, max1: 500, min2: 100, max2: 500, time: 60, description: "100 à 500" },
-        expert: { min1: 500, max1: 1000, min2: 500, max2: 1000, time: 45, description: "500 à 1000" }
-    },
-    subtraction: {
-        easy: { min1: 5, max1: 20, min2: 1, max2: 10, time: 120, description: "5 à 20" },
-        medium: { min1: 20, max1: 100, min2: 10, max2: 50, time: 90, description: "20 à 100" },
-        hard: { min1: 100, max1: 500, min2: 50, max2: 200, time: 60, description: "100 à 500" },
-        expert: { min1: 500, max1: 1000, min2: 100, max2: 500, time: 45, description: "500 à 1000" }
-    },
-    multiplication: {
-        easy: { min1: 2, max1: 5, min2: 2, max2: 10, time: 120, description: "Tables 2 à 5" },
-        medium: { min1: 2, max1: 10, min2: 2, max2: 10, time: 90, description: "Tables 2 à 10" },
-        hard: { min1: 5, max1: 12, min2: 5, max2: 12, time: 60, description: "Tables 5 à 12" },
-        expert: { min1: 10, max1: 15, min2: 10, max2: 15, time: 45, description: "Tables 10 à 15" }
-    },
-    division: {
-        easy: { min1: 2, max1: 5, min2: 2, max2: 10, time: 120, description: "Diviseurs 2 à 5" },
-        medium: { min1: 2, max1: 10, min2: 2, max2: 10, time: 90, description: "Diviseurs 2 à 10" },
-        hard: { min1: 5, max1: 12, min2: 5, max2: 12, time: 60, description: "Diviseurs 5 à 12" },
-        expert: { min1: 10, max1: 15, min2: 5, max2: 15, time: 45, description: "Diviseurs 10 à 15" }
-    },
-    mix: {
-        easy: { time: 120, description: "Mélange facile" },
-        medium: { time: 90, description: "Mélange moyen" },
-        hard: { time: 60, description: "Mélange difficile" },
-        expert: { time: 45, description: "Mélange expert" }
-    }
-};
+const $ = id => document.getElementById(id);
+const {operationNames, difficultyConfig, levels} = Calcul;
+const levelNames = {easy:'Facile', medium:'Moyen', hard:'Difficile', expert:'Expert'};
+const input = $('answer-input');
+const submit = $('submit-btn');
+const storageKey = 'calculMentalStats';
+let stats = Calcul.readStats(null);
+let operation = 'addition';
+let difficulty = 'easy';
+let round = null;
 
-// Noms des opérations
-const operationNames = {
-    addition: { name: 'Addition', icon: '➕' },
-    subtraction: { name: 'Soustraction', icon: '➖' },
-    multiplication: { name: 'Multiplication', icon: '✖️' },
-    division: { name: 'Division', icon: '➗' },
-    mix: { name: 'Mélange', icon: '🎲' }
-};
-
-// Éléments du DOM
-const screens = {
-    home: document.getElementById('home-screen'),
-    difficulty: document.getElementById('difficulty-screen'),
-    game: document.getElementById('game-screen'),
-    result: document.getElementById('result-screen')
-};
-
-const elements = {
-    // Accueil
-    operationButtons: document.querySelectorAll('.btn-operation'),
-    bestScore: document.getElementById('best-score'),
-    currentStreak: document.getElementById('current-streak'),
-
-    // Sélection de difficulté
-    backToHomeBtn: document.getElementById('back-to-home-btn'),
-    selectedOpIcon: document.getElementById('selected-op-icon'),
-    selectedOpName: document.getElementById('selected-op-name'),
-    difficultyCards: document.querySelectorAll('.difficulty-card'),
-    easyNumbers: document.getElementById('easy-numbers'),
-    mediumNumbers: document.getElementById('medium-numbers'),
-    hardNumbers: document.getElementById('hard-numbers'),
-    expertNumbers: document.getElementById('expert-numbers'),
-
-    // Jeu
-    backBtn: document.getElementById('back-btn'),
-    correctCount: document.getElementById('correct-count'),
-    wrongCount: document.getElementById('wrong-count'),
-    timer: document.getElementById('timer'),
-    progress: document.getElementById('progress'),
-    questionNum: document.getElementById('question-num'),
-    question: document.getElementById('question'),
-    feedback: document.getElementById('feedback'),
-    answerInput: document.getElementById('answer-input'),
-    submitBtn: document.getElementById('submit-btn'),
-    gameStreak: document.getElementById('game-streak'),
-    streakDisplay: document.querySelector('.streak-display'),
-
-    // Résultats
-    resultEmoji: document.getElementById('result-emoji'),
-    resultTitle: document.getElementById('result-title'),
-    resultMessage: document.getElementById('result-message'),
-    finalCorrect: document.getElementById('final-correct'),
-    finalWrong: document.getElementById('final-wrong'),
-    finalPercentage: document.getElementById('final-percentage'),
-    timeUsed: document.getElementById('time-used'),
-    bestStreakResult: document.getElementById('best-streak'),
-    retryBtn: document.getElementById('retry-btn'),
-    homeBtn: document.getElementById('home-btn')
-};
-
-// Initialisation
-document.addEventListener('DOMContentLoaded', () => {
-    loadStats();
-    setupEventListeners();
-});
-
-// Configuration des événements
-function setupEventListeners() {
-    // Boutons d'opération -> Écran de sélection de difficulté
-    elements.operationButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-            gameState.operation = btn.dataset.operation;
-            showDifficultyScreen();
-        });
-    });
-
-    // Bouton retour vers accueil
-    elements.backToHomeBtn.addEventListener('click', () => {
-        showScreen('home');
-    });
-
-    // Cartes de difficulté -> Démarrer le jeu
-    elements.difficultyCards.forEach(card => {
-        card.addEventListener('click', () => {
-            gameState.difficulty = card.dataset.difficulty;
-            startGame();
-        });
-    });
-
-    // Bouton retour depuis le jeu
-    elements.backBtn.addEventListener('click', endGame);
-
-    // Validation de la réponse
-    elements.submitBtn.addEventListener('click', checkAnswer);
-    elements.answerInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            checkAnswer();
-        }
-    });
-
-    // Boutons de résultat
-    elements.retryBtn.addEventListener('click', () => {
-        startGame();
-    });
-
-    elements.homeBtn.addEventListener('click', () => {
-        showScreen('home');
-    });
+// Le bilan et la navigation restent utilisables même si le navigateur bloque le stockage.
+function storageWarning(message) {
+    $('storage-warning').textContent = message;
+    $('storage-warning').hidden = !message;
 }
-
-// Afficher un écran
-function showScreen(screenName) {
-    Object.values(screens).forEach(screen => screen.classList.remove('active'));
-    screens[screenName].classList.add('active');
+function renderStats() {
+    $('best-score').textContent = stats.bestScore;
+    $('current-streak').textContent = stats.bestStreak;
+    $('mystery-score').textContent = stats.mystery.bestScore;
+    $('mystery-streak').textContent = stats.mystery.bestStreak;
 }
-
-// Afficher l'écran de sélection de difficulté
-function showDifficultyScreen() {
-    const op = operationNames[gameState.operation];
-    elements.selectedOpIcon.textContent = op.icon;
-    elements.selectedOpName.textContent = op.name;
-
-    // Mettre à jour les descriptions des niveaux
-    const config = difficultyConfig[gameState.operation];
-    elements.easyNumbers.textContent = config.easy.description;
-    elements.mediumNumbers.textContent = config.medium.description;
-    elements.hardNumbers.textContent = config.hard.description;
-    elements.expertNumbers.textContent = config.expert.description;
-
-    showScreen('difficulty');
-}
-
-// Démarrer le jeu
-function startGame() {
-    // Réinitialiser l'état
-    gameState.questionNumber = 0;
-    gameState.correctCount = 0;
-    gameState.wrongCount = 0;
-    gameState.streak = 0;
-    gameState.bestStreak = 0;
-    gameState.isGameActive = true;
-    gameState.startTime = Date.now();
-
-    // Configurer le temps selon la difficulté
-    const config = getConfig();
-    gameState.timeLeft = config.time;
-
-    // Réinitialiser l'interface
-    elements.correctCount.textContent = '0';
-    elements.wrongCount.textContent = '0';
-    elements.gameStreak.textContent = '0';
-    elements.progress.style.width = '0%';
-    elements.feedback.classList.remove('show', 'correct', 'wrong');
-    elements.answerInput.classList.remove('correct', 'wrong');
-    elements.answerInput.value = '';
-    elements.streakDisplay.classList.remove('hot');
-
-    // Afficher l'écran de jeu
-    showScreen('game');
-
-    // Générer la première question
-    generateQuestion();
-
-    // Démarrer le timer
-    updateTimerDisplay();
-    gameState.timerId = setInterval(updateTimer, 1000);
-
-    // Focus sur l'input
-    setTimeout(() => elements.answerInput.focus(), 100);
-}
-
-// Obtenir la configuration actuelle
-function getConfig() {
-    if (gameState.operation === 'mix') {
-        return difficultyConfig.mix[gameState.difficulty];
-    }
-    return difficultyConfig[gameState.operation][gameState.difficulty];
-}
-
-// Terminer le jeu
-function endGame() {
-    gameState.isGameActive = false;
-
-    if (gameState.timerId) {
-        clearInterval(gameState.timerId);
-        gameState.timerId = null;
-    }
-
-    showScreen('difficulty');
-}
-
-// Générer une question
-function generateQuestion() {
-    gameState.questionNumber++;
-
-    if (gameState.questionNumber > gameState.totalQuestions) {
-        showResults();
-        return;
-    }
-
-    // Mettre à jour le numéro de question
-    elements.questionNum.textContent = gameState.questionNumber;
-    elements.progress.style.width = `${((gameState.questionNumber - 1) / gameState.totalQuestions) * 100}%`;
-
-    // Choisir l'opération
-    let operation = gameState.operation;
-    if (operation === 'mix') {
-        const operations = ['addition', 'subtraction', 'multiplication', 'division'];
-        operation = operations[Math.floor(Math.random() * operations.length)];
-    }
-
-    // Générer les nombres selon la difficulté
-    const config = difficultyConfig[operation][gameState.difficulty];
-    let num1, num2, answer, questionText;
-
-    switch (operation) {
-        case 'addition':
-            num1 = randomInt(config.min1, config.max1);
-            num2 = randomInt(config.min2, config.max2);
-            answer = num1 + num2;
-            questionText = `${num1} + ${num2} = ?`;
-            break;
-
-        case 'subtraction':
-            num1 = randomInt(config.min1, config.max1);
-            num2 = randomInt(config.min2, Math.min(num1, config.max2));
-            answer = num1 - num2;
-            questionText = `${num1} − ${num2} = ?`;
-            break;
-
-        case 'multiplication':
-            num1 = randomInt(config.min1, config.max1);
-            num2 = randomInt(config.min2, config.max2);
-            answer = num1 * num2;
-            questionText = `${num1} × ${num2} = ?`;
-            break;
-
-        case 'division':
-            num2 = randomInt(config.min1, config.max1);
-            answer = randomInt(config.min2, config.max2);
-            num1 = num2 * answer; // Assure une division exacte
-            questionText = `${num1} ÷ ${num2} = ?`;
-            break;
-    }
-
-    gameState.currentAnswer = answer;
-    elements.question.textContent = questionText;
-
-    // Réinitialiser l'input
-    elements.answerInput.value = '';
-    elements.answerInput.classList.remove('correct', 'wrong');
-    elements.feedback.classList.remove('show');
-    elements.answerInput.focus();
-}
-
-// Vérifier la réponse
-function checkAnswer() {
-    if (!gameState.isGameActive) return;
-
-    const userAnswer = parseInt(elements.answerInput.value);
-
-    if (isNaN(userAnswer)) {
-        elements.answerInput.classList.add('wrong');
-        setTimeout(() => elements.answerInput.classList.remove('wrong'), 500);
-        return;
-    }
-
-    const isCorrect = userAnswer === gameState.currentAnswer;
-
-    // Mettre à jour les compteurs
-    if (isCorrect) {
-        gameState.correctCount++;
-        gameState.streak++;
-        if (gameState.streak > gameState.bestStreak) {
-            gameState.bestStreak = gameState.streak;
-        }
-        elements.correctCount.textContent = gameState.correctCount;
-        elements.answerInput.classList.add('correct');
-        showFeedback('Bravo ! 🎉', 'correct');
-    } else {
-        gameState.wrongCount++;
-        gameState.streak = 0;
-        elements.wrongCount.textContent = gameState.wrongCount;
-        elements.answerInput.classList.add('wrong');
-        showFeedback(`Oups ! La réponse était ${gameState.currentAnswer}`, 'wrong');
-    }
-
-    // Mettre à jour la série
-    elements.gameStreak.textContent = gameState.streak;
-    if (gameState.streak >= 3) {
-        elements.streakDisplay.classList.add('hot');
-    } else {
-        elements.streakDisplay.classList.remove('hot');
-    }
-
-    // Passer à la question suivante après un délai
-    setTimeout(() => {
-        generateQuestion();
-    }, isCorrect ? 800 : 1500);
-}
-
-// Afficher le feedback
-function showFeedback(message, type) {
-    elements.feedback.textContent = message;
-    elements.feedback.className = `feedback show ${type}`;
-}
-
-// Mettre à jour le timer
-function updateTimer() {
-    if (!gameState.isGameActive) return;
-
-    gameState.timeLeft--;
-    updateTimerDisplay();
-
-    if (gameState.timeLeft <= 0) {
-        showResults();
-    }
-}
-
-// Afficher le timer
-function updateTimerDisplay() {
-    elements.timer.textContent = gameState.timeLeft;
-
-    const timerContainer = elements.timer.parentElement;
-    timerContainer.classList.remove('warning', 'danger');
-
-    if (gameState.timeLeft <= 10) {
-        timerContainer.classList.add('danger');
-    } else if (gameState.timeLeft <= 20) {
-        timerContainer.classList.add('warning');
-    }
-}
-
-// Afficher les résultats
-function showResults() {
-    gameState.isGameActive = false;
-
-    if (gameState.timerId) {
-        clearInterval(gameState.timerId);
-        gameState.timerId = null;
-    }
-
-    // Calculer les statistiques
-    const totalAnswered = gameState.correctCount + gameState.wrongCount;
-    const percentage = totalAnswered > 0
-        ? Math.round((gameState.correctCount / totalAnswered) * 100)
-        : 0;
-    const timeUsed = Math.round((Date.now() - gameState.startTime) / 1000);
-
-    // Déterminer le message selon le score
-    let emoji, title, message;
-    if (percentage >= 90) {
-        emoji = '🏆';
-        title = 'Excellent !';
-        message = 'Tu es un champion du calcul mental !';
-    } else if (percentage >= 70) {
-        emoji = '🎉';
-        title = 'Très bien !';
-        message = 'Continue comme ça !';
-    } else if (percentage >= 50) {
-        emoji = '👍';
-        title = 'Pas mal !';
-        message = 'Encore un peu d\'entraînement !';
-    } else {
-        emoji = '💪';
-        title = 'Courage !';
-        message = 'Entraîne-toi encore, tu vas y arriver !';
-    }
-
-    // Mettre à jour l'interface
-    elements.resultEmoji.textContent = emoji;
-    elements.resultTitle.textContent = title;
-    elements.resultMessage.textContent = message;
-    elements.finalCorrect.textContent = gameState.correctCount;
-    elements.finalWrong.textContent = gameState.wrongCount;
-    elements.finalPercentage.textContent = `${percentage}%`;
-    elements.timeUsed.textContent = `${timeUsed}s`;
-    elements.bestStreakResult.textContent = gameState.bestStreak;
-
-    // Sauvegarder les stats
-    saveStats(gameState.correctCount, gameState.bestStreak);
-
-    // Afficher l'écran de résultats
-    showScreen('result');
-}
-
-// Sauvegarder les statistiques
-function saveStats(score, streak) {
-    const stats = JSON.parse(localStorage.getItem('calculMentalStats') || '{}');
-
-    if (!stats.bestScore || score > stats.bestScore) {
-        stats.bestScore = score;
-    }
-
-    if (!stats.bestStreak || streak > stats.bestStreak) {
-        stats.bestStreak = streak;
-    }
-
-    localStorage.setItem('calculMentalStats', JSON.stringify(stats));
-    loadStats();
-}
-
-// Charger les statistiques
 function loadStats() {
-    const stats = JSON.parse(localStorage.getItem('calculMentalStats') || '{}');
-    elements.bestScore.textContent = stats.bestScore || 0;
-    elements.currentStreak.textContent = stats.bestStreak || 0;
+    try {
+        stats = Calcul.readStats(localStorage.getItem(storageKey));
+    } catch {
+        storageWarning('Records inaccessibles. Tu peux jouer, les données existantes restent intactes.');
+    }
+    renderStats();
+}
+function saveStats(incoming) {
+    stats = Calcul.combine(stats,incoming);
+    try {
+        // Relire pour conserver aussi un éventuel meilleur score venu d’un autre onglet.
+        const existing = Calcul.readStats(localStorage.getItem(storageKey));
+        stats = Calcul.combine(existing,stats);
+        localStorage.setItem(storageKey,JSON.stringify(stats));
+        storageWarning('');
+        return true;
+    } catch {
+        storageWarning('Records non enregistrés. Ils restent dans cet onglet. Tu peux les exporter depuis l’accueil.');
+        return false;
+    } finally {
+        renderStats();
+    }
+}
+function exportStats() {
+    const clean = {...Calcul.records(stats), mystery:Calcul.records(stats.mystery)};
+    const file = new Blob([JSON.stringify(clean,null,2)],{type:'application/json'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'calcul-mental-records.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+}
+async function importStats(file) {
+    if (!file) return;
+    $('file').value = '';
+    try {
+        if (file.size > 100000) throw Error();
+        const raw = JSON.parse(await file.text());
+        let data = raw?.calculMentalStats ?? raw;
+        if (typeof data === 'string') data = JSON.parse(data);
+        if (![data?.bestScore,data?.bestStreak,data?.mystery?.bestScore,data?.mystery?.bestStreak]
+            .some(Calcul.validRecord)) throw Error();
+        $('backup-status').textContent = saveStats(data)
+            ? 'Import terminé. Les meilleurs records valides ont été conservés.'
+            : 'Records repris dans cet onglet uniquement. Le stockage est indisponible.';
+    } catch {
+        $('backup-status').textContent = 'Aucun record valide. Choisis une sauvegarde JSON de Calcul Mental.';
+    }
 }
 
-// Générer un nombre aléatoire
-function randomInt(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+function showScreen(name) {
+    for (const screen of document.querySelectorAll('.screen')) {
+        screen.classList.toggle('active',screen.id === name+'-screen');
+    }
+    window.scrollTo(0,0);
 }
 
-// Service Worker pour mode hors-ligne (optionnel)
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {
-            // Service worker non disponible, pas de problème
-        });
+function showLevels(mode) {
+    stopRound();
+    operation = mode;
+    const mystery = operation === 'mystery';
+    $('selected-op-icon').textContent = operationNames[operation].icon;
+    $('selected-op-name').textContent = operationNames[operation].name;
+    $('level-note').textContent = mystery
+        ? 'Trouve le nombre caché dans 10 égalités. Tu as tout ton temps pour lire chaque explication.'
+        : 'Le chrono s’arrête pendant les corrections.';
+    for (const level of levels) {
+        const card = document.querySelector('[data-difficulty="'+level+'"]');
+        const config = difficultyConfig[mystery ? 'mix' : mode][level];
+        card.querySelector('.info-item:first-child .info-icon').textContent = mystery ? '💡' : '⏱️';
+        card.querySelector('.info-item:first-child .info-text').textContent = mystery ? 'Sans chrono' : config.time+' secondes';
+        $(level+'-numbers').textContent = mystery ? '4 opérations' : config.description;
+    }
+    showScreen('difficulty');
+}
+
+// Une session possède ses propres rappels. Une session quittée ne peut plus changer l’écran.
+function stopRound() {
+    if (!round) return;
+    clearTimeout(round.next);
+    clearInterval(round.clock);
+    round = null;
+}
+
+function start(level, retryQuestions = null) {
+    stopRound();
+    difficulty = level;
+    const mystery = operation === 'mystery';
+    const limit = mystery ? null : difficultyConfig[operation][level].time * 1000;
+    round = {
+        mystery, limit, review:retryQuestions !== null, phase:'preparing',
+        questions:retryQuestions || Calcul.series(operation,level),
+        answers:[], elapsed:0, since:0, clock:null, next:null
+    };
+    $('game-screen').classList.toggle('mystery',mystery);
+    $('clock').hidden = mystery;
+    $('untimed').hidden = !mystery;
+    $('total').textContent = round.questions.length;
+    $('round-name').textContent = round.review ? 'Reprise' : mystery ? 'Égalité' : 'Question';
+    input.placeholder = mystery ? 'Nombre mystère' : 'Ta réponse';
+    showScreen('game');
+    present(round);
+}
+
+function counters(s) {
+    const counts = Calcul.summary(s.answers,s.questions.length);
+    $('correct-count').textContent = counts.correct;
+    $('wrong-count').textContent = counts.wrong;
+    $('game-streak').textContent = counts.streak;
+    document.querySelector('.streak-display').classList.toggle('hot',counts.streak >= 3);
+    $('progress').style.width = 100*s.answers.length/s.questions.length+'%';
+}
+
+function present(s) {
+    if (round !== s) return;
+    clearTimeout(s.next);
+    if (s.answers.length === s.questions.length) return finish(s);
+    s.phase = 'answering';
+    const q = s.questions[s.answers.length];
+    $('question-num').textContent = s.answers.length + 1;
+    const question = $('question');
+    const [before,after] = q.prompt.split('?');
+    const hole = document.createElement('span');
+    hole.textContent = '?';
+    if (s.mystery) hole.className = 'missing-number';
+    question.replaceChildren(before,hole,after);
+    question.setAttribute('aria-label',q.prompt.replace('?',s.mystery ? 'nombre mystère' : 'combien'));
+    $('feedback').textContent = '';
+    $('feedback').className = 'feedback';
+    $('explanation').hidden = true;
+    $('answer-form').hidden = false;
+    input.value = '';
+    input.className = 'answer-input';
+    input.readOnly = false;
+    submit.disabled = false;
+    input.removeAttribute('aria-invalid');
+    counters(s);
+    input.focus({preventScroll:true});
+    s.since = performance.now();
+    if (s.limit !== null) {
+        s.clock = setInterval(() => tick(s),100);
+        tick(s);
+    }
+}
+
+// Le budget est consommé uniquement quand la saisie est ouverte.
+// Contrôler aussi l’échéance lors de la validation, même après un onglet en arrière-plan.
+function tick(s,now = performance.now()) {
+    if (round !== s || s.phase !== 'answering') return false;
+    if (s.limit === null) return true;
+    const ms = s.limit - s.elapsed - (now - s.since);
+    const seconds = Math.max(0,Math.ceil(ms/1000));
+    $('timer').textContent = seconds;
+    $('clock').classList.toggle('warning',seconds > 10 && seconds <= 20);
+    $('clock').classList.toggle('danger',seconds <= 10);
+    if (ms > 0) return true;
+    s.elapsed = s.limit;
+    finish(s);
+    return false;
+}
+
+function feedback(message,kind) {
+    $('feedback').textContent = message;
+    $('feedback').className = 'feedback show '+kind;
+}
+
+function checkAnswer(event) {
+    event.preventDefault();
+    const s = round;
+    const now = performance.now();
+    if (!s || !tick(s,now)) return;
+    const value = Calcul.readAnswer(input.value);
+    if (value === null) {
+        input.setAttribute('aria-invalid','true');
+        feedback('Écris un nombre entier, uniquement avec des chiffres.','wrong');
+        input.focus();
+        input.select();
+        return;
+    }
+
+    // Verrouiller avant toute mise à jour des compteurs ou animation.
+    s.phase = 'feedback';
+    clearInterval(s.clock);
+    s.elapsed += now - s.since;
+    input.readOnly = true;
+    input.removeAttribute('aria-invalid');
+    submit.disabled = true;
+    const q = s.questions[s.answers.length];
+    const correct = value === q.answer;
+    s.answers.push({q,value,correct});
+    counters(s);
+    input.classList.add(correct ? 'correct' : 'wrong');
+    feedback(correct ? 'Bravo !' : 'La réponse était '+q.answer+'.',correct ? 'correct' : 'wrong');
+
+    if (s.mystery) {
+        $('answer-form').hidden = true;
+        $('explanation').hidden = false;
+        $('method').textContent = q.explanation;
+        $('next-btn').textContent = s.answers.length === s.questions.length ? 'Voir mon bilan' : 'Continuer';
+        $('next-btn').focus({preventScroll:true});
+    } else {
+        s.next = setTimeout(() => present(s),correct ? 800 : 1500);
+    }
+}
+
+function corrections(s) {
+    $('corrections').open = false;
+    const list = $('details-list');
+    list.replaceChildren();
+    const skills = new Map();
+    for (const {q,value,correct} of s.answers) {
+        const item = document.createElement('li');
+        const line = document.createElement('strong');
+        line.textContent = (correct ? '✓ ' : 'À revoir · ')+q.prompt;
+        item.className = correct ? 'hit' : 'miss';
+        const text = document.createElement('p');
+        text.textContent = (correct ? '' : 'Ta réponse était '+value+'. ')+q.explanation;
+        item.append(line,text);
+        list.append(item);
+        if (!correct) skills.set(q.skill,(skills.get(q.skill) || 0)+1);
+    }
+    $('corrections').hidden = !s.answers.length;
+    $('skills').hidden = !s.mystery || !skills.size;
+    $('skills').textContent = 'À revoir · '+[...skills].map(([label,n]) => label+' ('+n+')').join(' · ');
+}
+
+function finish(s) {
+    if (round !== s || s.phase === 'done') return;
+    s.phase = 'done';
+    clearInterval(s.clock);
+    clearTimeout(s.next);
+    const total = s.questions.length;
+    const result = Calcul.summary(s.answers,total);
+    const {correct,wrong,missing,percentage,precision,bestStreak} = result;
+    const title = missing ? 'Temps écoulé' : percentage >= 90 ? 'Excellent !' :
+        percentage >= 70 ? 'Très bien !' : percentage >= 50 ? 'Bien joué !' : 'Continue !';
+    $('result-emoji').textContent = missing ? '⏱️' : percentage >= 90 ? '🏆' : percentage >= 70 ? '🎉' : '💪';
+    $('result-title').textContent = title;
+    $('result-message').textContent = s.review ? 'Reprise des erreurs · Hors records' :
+        operationNames[operation].name+' · '+levelNames[difficulty];
+    $('fraction-score').textContent = correct+'/'+total;
+    $('final-percentage').textContent = percentage+'%';
+    $('final-correct').textContent = correct;
+    $('final-wrong').textContent = wrong;
+    $('final-missing').textContent = missing;
+    $('precision').textContent = precision === null ? '—' : precision+'%';
+    $('duration').hidden = s.mystery;
+    $('time-used').textContent = (s.elapsed/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' s';
+    $('best-streak').textContent = bestStreak;
+    $('review-btn').hidden = !s.mystery || !wrong;
+    $('review-btn').textContent = wrong === 1 ? 'Reprendre mon erreur' : 'Reprendre mes '+wrong+' erreurs';
+    $('retry-btn').textContent = s.review ? 'Nouvelle série' : 'Rejouer';
+    corrections(s);
+    input.blur();
+    showScreen('result');
+    if (!s.review) {
+        const records = {bestScore:correct,bestStreak};
+        saveStats(s.mystery ? {mystery:records} : records);
+    }
+}
+
+for (const button of document.querySelectorAll('[data-operation]')) {
+    button.addEventListener('click',() => showLevels(button.dataset.operation));
+}
+for (const card of document.querySelectorAll('[data-difficulty]')) {
+    card.addEventListener('click',() => start(card.dataset.difficulty));
+}
+$('back-to-home-btn').onclick = $('home-btn').onclick = () => {
+    stopRound();
+    showScreen('home');
+};
+$('back-btn').onclick = () => showLevels(operation);
+$('answer-form').addEventListener('submit',checkAnswer);
+document.addEventListener('keydown',e => {
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
+});
+$('next-btn').onclick = () => {
+    if (round?.mystery && round.phase === 'feedback') present(round);
+};
+$('retry-btn').onclick = () => start(difficulty);
+$('review-btn').onclick = () => {
+    if (round?.phase !== 'done' || !round.mystery) return;
+    const missed = round.answers.filter(entry => !entry.correct).map(entry => entry.q);
+    if (missed.length) start(difficulty,missed);
+};
+$('backup-btn').onclick = () => $('backup').showModal();
+$('close-backup').onclick = () => $('backup').close();
+$('export').onclick = exportStats;
+$('import').onclick = () => $('file').click();
+$('file').onchange = () => importStats($('file').files[0]);
+
+loadStats();
+const shortcut = new URLSearchParams(location.search).get('op');
+if (Object.hasOwn(operationNames,shortcut)) showLevels(shortcut);
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(() => {
+        $('offline-warning').hidden = false;
     });
 }
+})();
